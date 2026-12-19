@@ -1,3 +1,4 @@
+import type { BunRequest } from "bun";
 import { join, normalize, sep } from "node:path";
 import { site } from "../site.config";
 import { isSlug, loadContent, type Content } from "./content";
@@ -51,38 +52,43 @@ async function serveStatic(pathname: string): Promise<Response | undefined> {
   return respond(file, file.type, { cache });
 }
 
+type Handler = (req: BunRequest) => Response | Promise<Response>;
+
+// Each page answers GET and HEAD only; other methods fall through to fetch() and get a 405.
+const pages: Record<string, Handler> = {
+  "/healthz": () => new Response("ok"),
+  "/": async () => respond(homePage(site, (await content()).posts), htmlType),
+  "/blog": async () => {
+    const { posts, tags } = await content();
+    return respond(blogPage(site, posts, [...tags.keys()].sort()), htmlType);
+  },
+  "/blog/:slug": async (req) => {
+    const { posts } = await content();
+    const index = isSlug(req.params.slug) ? posts.findIndex((post) => post.slug === req.params.slug) : -1;
+    if (index === -1) return notFound(new URL(req.url).pathname);
+    return respond(postPage(site, posts[index], posts[index - 1], posts[index + 1]), htmlType);
+  },
+  "/tags/:tag": async (req) => {
+    const tagged = isSlug(req.params.tag) ? (await content()).tags.get(req.params.tag) : undefined;
+    if (!tagged) return notFound(new URL(req.url).pathname);
+    return respond(tagPage(site, req.params.tag, tagged), htmlType);
+  },
+  "/about": async (req) => {
+    const { about } = await content();
+    if (!about) return notFound(new URL(req.url).pathname);
+    return respond(aboutPage(site, about), htmlType);
+  },
+  "/feed.xml": async () => respond(rss(site, (await content()).posts), "application/rss+xml; charset=utf-8"),
+  "/sitemap.xml": async () => {
+    const { posts, tags, about } = await content();
+    return respond(sitemap(site, posts, [...tags.keys()].sort(), Boolean(about)), "application/xml; charset=utf-8");
+  },
+  "/robots.txt": () => respond(robots(site), "text/plain; charset=utf-8"),
+};
+
 const server = Bun.serve({
   port,
-  routes: {
-    "/healthz": new Response("ok"),
-    "/": async () => respond(homePage(site, (await content()).posts), htmlType),
-    "/blog": async () => {
-      const { posts, tags } = await content();
-      return respond(blogPage(site, posts, [...tags.keys()].sort()), htmlType);
-    },
-    "/blog/:slug": async (req) => {
-      const { posts } = await content();
-      const index = isSlug(req.params.slug) ? posts.findIndex((post) => post.slug === req.params.slug) : -1;
-      if (index === -1) return notFound(new URL(req.url).pathname);
-      return respond(postPage(site, posts[index], posts[index - 1], posts[index + 1]), htmlType);
-    },
-    "/tags/:tag": async (req) => {
-      const tagged = isSlug(req.params.tag) ? (await content()).tags.get(req.params.tag) : undefined;
-      if (!tagged) return notFound(new URL(req.url).pathname);
-      return respond(tagPage(site, req.params.tag, tagged), htmlType);
-    },
-    "/about": async (req) => {
-      const { about } = await content();
-      if (!about) return notFound(new URL(req.url).pathname);
-      return respond(aboutPage(site, about), htmlType);
-    },
-    "/feed.xml": async () => respond(rss(site, (await content()).posts), "application/rss+xml; charset=utf-8"),
-    "/sitemap.xml": async () => {
-      const { posts, tags, about } = await content();
-      return respond(sitemap(site, posts, [...tags.keys()].sort(), Boolean(about)), "application/xml; charset=utf-8");
-    },
-    "/robots.txt": () => respond(robots(site), "text/plain; charset=utf-8"),
-  },
+  routes: Object.fromEntries(Object.entries(pages).map(([path, handler]) => [path, { GET: handler, HEAD: handler }])),
   async fetch(req) {
     const url = new URL(req.url);
     if (req.method !== "GET" && req.method !== "HEAD") {
