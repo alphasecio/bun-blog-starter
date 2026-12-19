@@ -1,6 +1,8 @@
 # bun-blog-starter
 A Markdown blog that runs on [Bun](https://bun.sh) with no runtime dependencies. Posts are Markdown files with YAML frontmatter, rendered by Bun's built-in parsers, and the server also generates an RSS feed, a sitemap, tag pages and Open Graph tags. The design follows your system's light or dark setting.
 
+![The starter's home page in the light theme next to a post in the dark theme](.github/screenshot.png)
+
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/bun-blog-starter?referralCode=alphasec)
 
 ### Writing posts
