@@ -1,0 +1,23 @@
+{
+  "name": "bun-blog",
+  "version": "2.0.0",
+  "description": "A Markdown blog starter that runs on Bun with no runtime dependencies.",
+  "type": "module",
+  "private": true,
+  "author": {
+    "name": "alphasec",
+    "url": "https://alphasec.io"
+  },
+  "license": "MIT",
+  "scripts": {
+    "dev": "bun --watch src/server.ts",
+    "start": "NODE_ENV=production bun src/server.ts",
+    "test": "bun test"
+  },
+  "engines": {
+    "bun": ">=1.4.5"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.5"
+  }
+}
